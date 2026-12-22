@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Contracts\LeadQualifier;
+use App\Data\Qualification;
+use App\Models\Lead;
+use App\Services\Qualification\AiQualifier;
+use App\Services\Qualification\RuleBasedQualifier;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
+use Throwable;
+
+class EvaluateQualifier extends Command
+{
+    protected $signature = 'leads:evaluate
+        {--driver=rules : rules or ai}
+        {--min-intent= : Exit with an error if intent accuracy (0-100) falls below this}';
+
+    protected $description = 'Score a qualifier against the labelled example messages';
+
+    private const FIELDS = ['intent', 'budget', 'bedrooms', 'city', 'timeframe', 'urgent'];
+
+    public function handle(): int
+    {
+        $qualifier = $this->qualifier();
+
+        if ($qualifier === null) {
+            $this->error('Driver must be "rules" or "ai".');
+
+            return self::INVALID;
+        }
+
+        /** @var list<array{message: string, expected: array<string, mixed>}> $cases */
+        $cases = File::json(database_path('evals/leads.json'), JSON_THROW_ON_ERROR);
+        $correct = array_fill_keys(self::FIELDS, 0);
+        $misses = [];
+        $errors = 0;
+        $confidentMistakes = 0;
+        $startedAt = microtime(true);
+
+        foreach ($cases as $i => $case) {
+            try {
+                $result = $qualifier->qualify(new Lead(['message' => $case['message'], 'name' => 'Test', 'email' => 'test@example.com']));
+            } catch (Throwable $e) {
+                $errors++;
+                $misses[] = [$i + 1, 'error', '', mb_strimwidth($e->getMessage(), 0, 60, '...')];
+
+                continue;
+            }
+
+            foreach (self::FIELDS as $field) {
+                $expected = $case['expected'][$field] ?? ($field === 'urgent' ? false : ($field === 'timeframe' ? 'unknown' : null));
+                $actual = $this->value($result, $field);
+
+                if ($actual === $expected) {
+                    $correct[$field]++;
+
+                    continue;
+                }
+
+                $misses[] = [$i + 1, $field, var_export($expected, true), var_export($actual, true)];
+
+                if ($field === 'intent' && $result->confidence >= config('leads.review_threshold')) {
+                    $confidentMistakes++;
+                }
+            }
+        }
+
+        $total = count($cases);
+        $this->table(['Field', 'Correct', 'Accuracy'], array_map(
+            fn (string $field) => [$field, "{$correct[$field]}/{$total}", round(100 * $correct[$field] / $total, 1).'%'],
+            self::FIELDS,
+        ));
+
+        if ($misses) {
+            $this->table(['Case', 'Field', 'Expected', 'Got'], $misses);
+        }
+
+        $this->line("Wrong intent that would skip human review: {$confidentMistakes}");
+        $this->line("Errors: {$errors}");
+        $this->line('Average time per message: '.round(1000 * (microtime(true) - $startedAt) / max(1, $total)).' ms');
+
+        $minimum = $this->option('min-intent');
+
+        return $minimum !== null && 100 * $correct['intent'] / $total < (float) $minimum ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function qualifier(): ?LeadQualifier
+    {
+        return match ($this->option('driver')) {
+            'rules' => app(RuleBasedQualifier::class),
+            'ai' => app(AiQualifier::class),
+            default => null,
+        };
+    }
+
+    private function value(Qualification $result, string $field): mixed
+    {
+        $value = $result->{$field};
+
+        return $value instanceof \BackedEnum ? $value->value : $value;
+    }
+}

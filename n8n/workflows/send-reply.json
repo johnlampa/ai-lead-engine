@@ -1,0 +1,75 @@
+{
+  "id": "sendReply0000000",
+  "name": "Send reply",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send-reply",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "3e613755-efd4-57e4-87de-8cbd72132d4a",
+      "name": "Approved reply",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "send-reply",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "replyWebhook0000",
+          "name": "Reply webhook token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@northgate.test",
+        "toEmail": "={{ $json.body.to }}",
+        "subject": "={{ $json.body.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "e207f3e3-c32d-5ec7-91f7-37cbbc4fd5c8",
+      "name": "Email the lead",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        420,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "outgoingMail0000",
+          "name": "Outgoing mail"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Approved reply": {
+      "main": [
+        [
+          {
+            "node": "Email the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "leadErrors000000"
+  },
+  "active": false,
+  "pinData": {}
+}

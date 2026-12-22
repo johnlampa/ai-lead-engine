@@ -1,0 +1,134 @@
+{
+  "id": "dailyDigest00000",
+  "name": "Daily digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "7cba864c-4190-50e0-9c54-680cde445ce3",
+      "name": "Weekdays at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://app:8000/api/digest",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "d44893ba-99fb-5ee1-862c-484619697790",
+      "name": "Get digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "leadEngineApi000",
+          "name": "Lead engine API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const { metrics, needs_attention: waiting, workflow_errors: errors } = $input.first().json;\n\nconst lines = [\n  `New leads: ${metrics.leads} (${metrics.duplicates} follow-ups)`,\n  `Replied: ${metrics.replied}`,\n  `Workflow errors: ${errors}`,\n  '',\n  waiting.length ? 'Needs attention:' : 'No urgent or hot leads are waiting.',\n  ...waiting.map((l) => `- [${l.priority}] ${l.name} (${l.team}): ${l.summary}\\n  ${l.url}`),\n];\n\nconst urgent = waiting.filter((l) => l.priority === 'urgent').length;\n\nreturn [{ json: {\n  subject: urgent ? `${urgent} urgent, ${metrics.leads} new leads` : `${metrics.leads} new leads`,\n  text: lines.join('\\n'),\n} }];"
+      },
+      "id": "a9e466ff-1172-51c0-9741-e0a6423d6060",
+      "name": "Write summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "hello@northgate.test",
+        "toEmail": "team@northgate.test",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d3cceb95-51b7-5dcc-8d77-2c80497dafab",
+      "name": "Email the team",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        860,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "outgoingMail0000",
+          "name": "Outgoing mail"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekdays at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get digest": {
+      "main": [
+        [
+          {
+            "node": "Write summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write summary": {
+      "main": [
+        [
+          {
+            "node": "Email the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "leadErrors000000"
+  },
+  "active": false,
+  "pinData": {}
+}

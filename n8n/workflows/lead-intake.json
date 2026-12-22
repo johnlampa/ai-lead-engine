@@ -1,0 +1,125 @@
+{
+  "id": "leadIntake000000",
+  "name": "Lead intake",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "inquiry",
+        "formTitle": "Contact Northgate Rentals",
+        "formDescription": "Looking for a home, own one, or need a repair? Tell us what you need.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "81154b01-a7d6-5d4b-9d0e-d4a3bd90a328",
+      "name": "Inquiry form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "inquiry"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({\n  source: 'website-form',\n  name: $json.Name.trim(),\n  email: $json.Email.trim(),\n  phone: $json.Phone || null,\n  message: $json.Message.trim(),\n  idempotency_key: ($json.Email + $json.submittedAt).hash('sha256')\n}) }}",
+        "options": {}
+      },
+      "id": "ff483faf-ddf1-5ebc-aa9e-b5f554d1952a",
+      "name": "Map fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://app:8000/api/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "74105b53-03fa-522e-867f-e52c986527ad",
+      "name": "Create lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        300
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "leadEngineApi000",
+          "name": "Lead engine API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Inquiry form": {
+      "main": [
+        [
+          {
+            "node": "Map fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map fields": {
+      "main": [
+        [
+          {
+            "node": "Create lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "leadErrors000000"
+  },
+  "active": false,
+  "pinData": {}
+}
