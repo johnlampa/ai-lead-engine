@@ -36,6 +36,13 @@ return [
             'pipeline' => env('HUBSPOT_PIPELINE', 'default'),
             'stage' => env('HUBSPOT_STAGE', 'appointmentscheduled'),
         ],
+        'gohighlevel' => [
+            'token' => env('GHL_TOKEN'),
+            'url' => env('GHL_URL', 'https://services.leadconnectorhq.com'),
+            'location' => env('GHL_LOCATION_ID'),
+            'pipeline' => env('GHL_PIPELINE_ID'),
+            'stage' => env('GHL_STAGE_ID'),
+        ],
     ],
 
     'replies' => [

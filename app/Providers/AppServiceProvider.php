@@ -6,6 +6,7 @@ use App\Contracts\CrmGateway;
 use App\Contracts\LeadQualifier;
 use App\Contracts\ReplySender;
 use App\Contracts\ReplyWriter;
+use App\Services\Crm\GoHighLevelCrm;
 use App\Services\Crm\HubSpotCrm;
 use App\Services\Crm\SandboxCrm;
 use App\Services\Qualification\FallbackQualifier;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(CrmGateway::class, fn () => match (config('leads.crm.driver')) {
             'sandbox' => new SandboxCrm,
+            'gohighlevel' => new GoHighLevelCrm(config('leads.crm.gohighlevel')),
             'hubspot' => new HubSpotCrm(config('leads.crm.hubspot')),
             default => throw new InvalidArgumentException('Unknown CRM driver: '.config('leads.crm.driver')),
         });

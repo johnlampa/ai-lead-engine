@@ -49,9 +49,17 @@ To run only the app: `composer setup`, then `php artisan serve` and `php artisan
 
 Without AI, the app uses keyword rules and reply templates. To use a model, set `AI_ENABLED=true`, `AI_PROVIDER` and `AI_MODEL`. Ollama runs locally for free; OpenAI, Anthropic and Gemini need a key.
 
-### Connect HubSpot
+### Connect a CRM
 
-Set `CRM_DRIVER=hubspot` and `HUBSPOT_TOKEN`. The token needs read and write access to contacts and deals. Other CRMs can be added by implementing `App\Contracts\CrmGateway`.
+| | HubSpot | GoHighLevel |
+|---|---|---|
+| `CRM_DRIVER` | `hubspot` | `gohighlevel` |
+| Token | `HUBSPOT_TOKEN`, with read and write access to contacts and deals | `GHL_TOKEN`, a private integration token with write access to contacts, and read and write access to opportunities |
+| Also set | Nothing for the default pipeline | `GHL_LOCATION_ID`, `GHL_PIPELINE_ID`, `GHL_STAGE_ID` |
+
+`php artisan crm:check` tests the connection and lists the pipeline and stage IDs. Add `--sync` to create a sample contact and deal, twice, and confirm the second run reuses the same deal.
+
+Other CRMs can be added by implementing `App\Contracts\CrmGateway`.
 
 ## Design decisions
 
@@ -92,6 +100,6 @@ composer check   # formatting, static analysis, tests
 
 ## Limits
 
-- AI and HubSpot are covered by tests with faked responses. Try both with your own accounts before relying on them.
+- The CRM connectors are covered by tests with faked responses. Run `crm:check --sync` against your own account before relying on them.
 - The Docker setup uses SQLite and PHP's built-in server, which suit a demo. Use PostgreSQL and a real web server in production.
 - Everyone who can sign in can approve replies. There are no roles.

@@ -2,20 +2,34 @@
 
 namespace App\Services\Crm;
 
-use App\Contracts\CrmGateway;
 use App\Data\CrmResult;
-use App\Exceptions\CrmRejected;
 use App\Models\Lead;
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
-class HubSpotCrm implements CrmGateway
+class HubSpotCrm extends HttpCrm
 {
     private const DEAL_TO_CONTACT = 3;
 
     /** @param array{token: ?string, url: string, pipeline: string, stage: string} $config */
     public function __construct(private array $config) {}
+
+    protected function name(): string
+    {
+        return 'HubSpot';
+    }
+
+    public function stages(): array
+    {
+        $pipelines = $this->check($this->http()->get('/crm/v3/pipelines/deals'))->collect('results');
+
+        return $pipelines->flatMap(fn (array $pipeline) => array_map(fn (array $stage) => [
+            'pipeline' => $pipeline['label'],
+            'pipeline_id' => $pipeline['id'],
+            'stage' => $stage['label'],
+            'stage_id' => $stage['id'],
+        ], $pipeline['stages'] ?? []))->values()->all();
+    }
 
     public function sync(Lead $lead): CrmResult
     {
@@ -89,16 +103,5 @@ class HubSpotCrm implements CrmGateway
             ->withToken((string) $this->config['token'])
             ->acceptJson()
             ->timeout(15);
-    }
-
-    private function check(Response $response): Response
-    {
-        $retryable = $response->serverError() || in_array($response->status(), [408, 429], true);
-
-        if ($response->failed() && ! $retryable) {
-            throw new CrmRejected("HubSpot returned {$response->status()}: ".$response->json('message', 'no details'));
-        }
-
-        return $response->throw();
     }
 }
