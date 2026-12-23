@@ -49,7 +49,7 @@ To run only the app: `composer setup`, then `php artisan serve` and `php artisan
 
 Without AI, the app uses keyword rules and reply templates. To use a model, set `AI_ENABLED=true`, `AI_PROVIDER` and `AI_MODEL`. Ollama runs locally for free; OpenAI, Anthropic and Gemini need a key. Gemini has a free tier, but check its data terms before sending it real customer messages.
 
-On a rate-limited plan, add `--delay=2` when running `leads:evaluate`.
+On a rate-limited plan, add `--delay=5` when running `leads:evaluate`.
 
 ### Connect a CRM
 
@@ -83,16 +83,18 @@ Other CRMs can be added by implementing `App\Contracts\CrmGateway`.
 
 `php artisan leads:evaluate` scores a qualifier against 40 labelled messages in `database/evals/leads.json`, including vague, bilingual and prompt injection examples.
 
-| Field | Rules |
-|---|---|
-| Intent | 85% |
-| Budget | 92.5% |
-| Bedrooms | 97.5% |
-| City | 100% |
-| Timing | 97.5% |
-| Urgent | 97.5% |
+| Field | Rules | Gemini 3.5 Flash-Lite |
+|---|---|---|
+| Intent | 85% | 100% |
+| Budget | 92.5% | 100% |
+| Bedrooms | 97.5% | 100% |
+| City | 100% | 97.5% |
+| Timing | 97.5% | 77.5% |
+| Urgent | 97.5% | 97.5% |
 
-The messages are synthetic and two rule bugs were fixed after the first run, so treat this as a baseline, not a forecast. Run `--driver=ai` to compare a model.
+The model is better at what people mean and worse at timing. Seven of its nine timing misses are repair requests it called immediate, where the labels say unknown. Timing doesn't affect how repairs are routed, so the prompt was left alone rather than tuned to this set.
+
+The messages are synthetic and two rule bugs were fixed after the first rules run, so treat this as a baseline, not a forecast. The model column is one run at about 0.9 seconds per message. Run `--driver=ai` to score another model.
 
 ## Tests
 
@@ -102,7 +104,6 @@ composer check   # formatting, static analysis, tests
 
 ## Limits
 
-- Accuracy above is for the rules. A model has not been scored on the full set yet.
 - HubSpot has been checked against a live account with `crm:check --sync`. GoHighLevel is covered only by tests with faked responses.
 - The Docker setup uses SQLite and PHP's built-in server, which suit a demo. Use PostgreSQL and a real web server in production.
 - Everyone who can sign in can approve replies. There are no roles.
