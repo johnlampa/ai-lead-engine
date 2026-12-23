@@ -15,6 +15,7 @@ class EvaluateQualifier extends Command
 {
     protected $signature = 'leads:evaluate
         {--driver=rules : rules or ai}
+        {--delay=0 : Seconds to wait between messages, for providers with low rate limits}
         {--min-intent= : Exit with an error if intent accuracy (0-100) falls below this}';
 
     protected $description = 'Score a qualifier against the labelled example messages';
@@ -37,11 +38,18 @@ class EvaluateQualifier extends Command
         $misses = [];
         $errors = 0;
         $confidentMistakes = 0;
-        $startedAt = microtime(true);
+        $elapsed = 0.0;
 
         foreach ($cases as $i => $case) {
+            if ($i > 0) {
+                usleep((int) ((float) $this->option('delay') * 1_000_000));
+            }
+
+            $callStartedAt = microtime(true);
+
             try {
                 $result = $qualifier->qualify(new Lead(['message' => $case['message'], 'name' => 'Test', 'email' => 'test@example.com']));
+                $elapsed += microtime(true) - $callStartedAt;
             } catch (Throwable $e) {
                 $errors++;
                 $misses[] = [$i + 1, 'error', '', mb_strimwidth($e->getMessage(), 0, 60, '...')];
@@ -79,7 +87,13 @@ class EvaluateQualifier extends Command
 
         $this->line("Wrong intent that would skip human review: {$confidentMistakes}");
         $this->line("Errors: {$errors}");
-        $this->line('Average time per message: '.round(1000 * (microtime(true) - $startedAt) / max(1, $total)).' ms');
+        $this->line('Average time per message: '.round(1000 * $elapsed / max(1, $total - $errors)).' ms');
+
+        if ($errors > 0) {
+            $this->error('Some messages could not be scored, so these results are incomplete.');
+
+            return self::FAILURE;
+        }
 
         $minimum = $this->option('min-intent');
 

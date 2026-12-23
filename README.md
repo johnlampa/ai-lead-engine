@@ -47,7 +47,9 @@ To run only the app: `composer setup`, then `php artisan serve` and `php artisan
 
 ### Turn on AI
 
-Without AI, the app uses keyword rules and reply templates. To use a model, set `AI_ENABLED=true`, `AI_PROVIDER` and `AI_MODEL`. Ollama runs locally for free; OpenAI, Anthropic and Gemini need a key.
+Without AI, the app uses keyword rules and reply templates. To use a model, set `AI_ENABLED=true`, `AI_PROVIDER` and `AI_MODEL`. Ollama runs locally for free; OpenAI, Anthropic and Gemini need a key. Gemini has a free tier, but check its data terms before sending it real customer messages.
+
+On a rate-limited plan, add `--delay=2` when running `leads:evaluate`.
 
 ### Connect a CRM
 
@@ -100,6 +102,7 @@ composer check   # formatting, static analysis, tests
 
 ## Limits
 
+- Accuracy above is for the rules. A model has not been scored on the full set yet.
 - The CRM connectors are covered by tests with faked responses. Run `crm:check --sync` against your own account before relying on them.
 - The Docker setup uses SQLite and PHP's built-in server, which suit a demo. Use PostgreSQL and a real web server in production.
 - Everyone who can sign in can approve replies. There are no roles.
