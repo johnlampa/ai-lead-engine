@@ -103,6 +103,6 @@ composer check   # formatting, static analysis, tests
 ## Limits
 
 - Accuracy above is for the rules. A model has not been scored on the full set yet.
-- The CRM connectors are covered by tests with faked responses. Run `crm:check --sync` against your own account before relying on them.
+- HubSpot has been checked against a live account with `crm:check --sync`. GoHighLevel is covered only by tests with faked responses.
 - The Docker setup uses SQLite and PHP's built-in server, which suit a demo. Use PostgreSQL and a real web server in production.
 - Everyone who can sign in can approve replies. There are no roles.

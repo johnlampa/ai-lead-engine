@@ -9,6 +9,8 @@ use App\Services\Qualification\AiQualifier;
 use App\Services\Qualification\RuleBasedQualifier;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Laravel\Ai\Exceptions\ProviderOverloadedException;
+use Laravel\Ai\Exceptions\RateLimitedException;
 use Throwable;
 
 class EvaluateQualifier extends Command
@@ -45,11 +47,15 @@ class EvaluateQualifier extends Command
                 usleep((int) ((float) $this->option('delay') * 1_000_000));
             }
 
-            $callStartedAt = microtime(true);
-
             try {
-                $result = $qualifier->qualify(new Lead(['message' => $case['message'], 'name' => 'Test', 'email' => 'test@example.com']));
-                $elapsed += microtime(true) - $callStartedAt;
+                // Provider limits say nothing about accuracy, so wait them out.
+                $result = retry([15_000, 30_000, 60_000], function () use ($qualifier, $case, &$elapsed) {
+                    $startedAt = microtime(true);
+                    $result = $qualifier->qualify(new Lead(['message' => $case['message'], 'name' => 'Test', 'email' => 'test@example.com']));
+                    $elapsed += microtime(true) - $startedAt;
+
+                    return $result;
+                }, when: fn (Throwable $e) => $e instanceof RateLimitedException || $e instanceof ProviderOverloadedException);
             } catch (Throwable $e) {
                 $errors++;
                 $misses[] = [$i + 1, 'error', '', mb_strimwidth($e->getMessage(), 0, 60, '...')];
