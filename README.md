@@ -104,6 +104,6 @@ composer check   # formatting, static analysis, tests
 
 ## Limits
 
-- HubSpot has been checked against a live account with `crm:check --sync`. GoHighLevel is covered only by tests with faked responses.
+- HubSpot and GoHighLevel have both been checked with `crm:check --sync`: HubSpot on a live account, GoHighLevel on a sandbox account.
 - The Docker setup uses SQLite and PHP's built-in server, which suit a demo. Use PostgreSQL and a real web server in production.
 - Everyone who can sign in can approve replies. There are no roles.
